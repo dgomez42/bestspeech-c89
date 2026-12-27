@@ -65,9 +65,28 @@
     }
 }
 
+/* Speed split (not in the original): the phonetics speak at most at the
+   default rate (~r0) and at least at ~r150 (about 72 wpm); for rates beyond
+   that the synthesiser plays each frame for fewer or more pitch periods, so
+   the whole utterance is compressed or stretched evenly.  ~r values: the
+   duration is (100 + r) / 100 of the default; -83 (about 960 wpm) .. 730
+   (about 20 wpm). */
+#define RS_FAST_R 0
+#define RS_SLOW_R 150
+#define RS_MIN_R (-83)
+#define RS_MAX_R 730
+
 /*@011f0*/ void f011f0(CTX_ s16 v)
 {
     int i;
+    {
+        s32 r = v, rp;
+        if (r < RS_MIN_R) r = RS_MIN_R;
+        if (r > RS_MAX_R) r = RS_MAX_R;
+        rp = r < RS_FAST_R ? RS_FAST_R : r > RS_SLOW_R ? RS_SLOW_R : r;
+        S->syn.rs_q = rp == r ? 4096 : (s32)(((100 + r) * 4096L + (100 + rp) / 2) / (100 + rp));
+        v = (s16)rp;
+    }
     if (v == 0) {
         for (i = 0; i < 16; i++) g1bfd0[i] = t21420[i];
         return;

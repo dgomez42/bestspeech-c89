@@ -22,6 +22,18 @@ void synth_reset(CTX)
     for (i = 0; i < 10; i++)
         S->syn.b[i] = 0;
     S->syn.seed = 0xa396;
+    S->syn.rs_acc = 0;
+    S->syn.rs_glide = 0;
+}
+
+/* glide: parameters for the period about to be played (period j+1 of n) */
+static void rs_step(CTX)
+{
+    int i, n = S->syn.rs_n, j = S->syn.rs_j + 1;
+    for (i = 0; i < 10; i++)
+        S->syn.k[i] = w16(S->syn.rs_k0[i] + ((s32)(S->syn.rs_k1[i] - S->syn.rs_k0[i]) * j) / n);
+    S->syn.amp = w16(S->syn.rs_a0 + ((s32)(S->syn.rs_a1 - S->syn.rs_a0) * j) / n);
+    S->syn.period = w16(S->syn.rs_p0 + ((s32)(S->syn.rs_p1 - S->syn.rs_p0) * j) / n);
 }
 
 int synth_load_frame(CTX_ const u8 *f)
@@ -32,13 +44,36 @@ int synth_load_frame(CTX_ const u8 *f)
             S->syn.pulse = (f[3] & 7) * 160;
         return 0;
     }
-    S->syn.count = (s8)(f[0] & 0x0f);
-    S->syn.mode = (u8)(f[0] & 0x30);
-    S->syn.amp = t_amp[f[2]];
-    S->syn.period = w16(((s32)f[3] << 4) | (f[1] & 0x0f));
-    S->syn.k[0] = w16((s32)w8(f[4]) * 2 | (f[1] >> 7));
-    for (i = 1; i < 10; i++)
-        S->syn.k[i] = w16((s32)w8(f[4 + i]) * 2);
+    {
+        s16 a0 = S->syn.amp, p0 = S->syn.period, k0[10];
+        u8 m0 = S->syn.mode;
+        for (i = 0; i < 10; i++) k0[i] = S->syn.k[i];
+        S->syn.count = (s8)(f[0] & 0x0f);
+        S->syn.mode = (u8)(f[0] & 0x30);
+        S->syn.amp = t_amp[f[2]];
+        S->syn.period = w16(((s32)f[3] << 4) | (f[1] & 0x0f));
+        S->syn.k[0] = w16((s32)w8(f[4]) * 2 | (f[1] >> 7));
+        for (i = 1; i < 10; i++)
+            S->syn.k[i] = w16((s32)w8(f[4 + i]) * 2);
+        S->syn.rs_glide = 0;
+        if (S->syn.rs_q != 4096 && S->syn.rs_q > 0) {
+            /* as many pitch periods as the rate needs (fractions carried on) */
+            s32 t = (s32)(f[0] & 0x0f) * S->syn.rs_q + S->syn.rs_acc;
+            S->syn.rs_n = (int)(t >> 12);
+            S->syn.rs_acc = t & 0xfff;
+            S->syn.rs_j = 0;
+            if (S->syn.rs_n <= 0) return 0;        /* faster: this frame's periods all fall away */
+            if (S->syn.rs_q > 4096 && S->syn.rs_n > 1 && m0 != 0 && S->syn.mode != 0
+                && (m0 == 0x20) == (S->syn.mode == 0x20)) {
+                /* slower: glide from the previous frame to this one over its periods,
+                   instead of holding each frame's pitch and spectrum (stepping) */
+                S->syn.rs_glide = 1;
+                for (i = 0; i < 10; i++) { S->syn.rs_k0[i] = k0[i]; S->syn.rs_k1[i] = S->syn.k[i]; }
+                S->syn.rs_a0 = a0; S->syn.rs_a1 = S->syn.amp; S->syn.rs_p0 = p0; S->syn.rs_p1 = S->syn.period;
+                rs_step(CTXA);
+            }
+        }
+    }
     return 1;
 }
 
@@ -112,9 +147,16 @@ int synth_render(CTX_ int bits, u8 **out, u16 *remaining)
         S->syn.phase = w16((s32)S->syn.phase + 0x10);
         if (S->syn.phase >= S->syn.period) {
             S->syn.phase = w16((s32)S->syn.phase - S->syn.period);
-            S->syn.count = w8((s32)S->syn.count - 1);
-            if (S->syn.count <= 0)
-                break;
+            if (S->syn.rs_q != 4096 && S->syn.rs_q > 0) {
+                S->syn.rs_j++;
+                if (S->syn.rs_j >= S->syn.rs_n)
+                    break;
+                if (S->syn.rs_glide) rs_step(CTXA);
+            } else {
+                S->syn.count = w8((s32)S->syn.count - 1);
+                if (S->syn.count <= 0)
+                    break;
+            }
         }
     }
     *remaining = n;

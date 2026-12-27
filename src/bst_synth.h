@@ -12,6 +12,14 @@ struct synth_state {
     s16 period;     /* pitch period, 1/16 sample               0x10019060 */
     u16 seed;       /* noise generator state                   0x10019064 */
     u8 mode;        /* excitation mode                         0x10019068 */
+    /* speed split (not in the original): beyond the engine's own range the
+       synthesiser plays each frame for more or fewer pitch periods */
+    s32 rs_q;       /* frame-length factor, Q12 (4096 = as the engine spoke) */
+    s32 rs_acc;     /* fractional periods carried to the next frame, Q12 */
+    int rs_n;       /* periods this frame plays (when rs_q != 4096)    */
+    int rs_j;       /* periods played so far                            */
+    int rs_glide;   /* gliding from the previous frame (slower rates)   */
+    s16 rs_k0[10], rs_k1[10], rs_a0, rs_a1, rs_p0, rs_p1;
 };
 
 

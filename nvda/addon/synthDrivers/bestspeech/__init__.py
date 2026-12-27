@@ -50,15 +50,18 @@ DEFAULT_PITCH_HZ = 80
 MIN_PITCH_HZ = 43        # the engine ignores ~f values outside 43..600
 MAX_PITCH_HZ = 320
 
-# Speaking rate: ~r scales the segment durations by (100 + r) / 100, but
-# short segments are not made shorter than a minimum, so the speed levels
-# off.  Measured: duration of a test text relative to ~r0 for some ~r values.
+# Speaking rate: ~r scales the segment durations by (100 + r) / 100.  The
+# phonetics speak between ~r150 and ~r0 (the default speed); slower or faster
+# than that, the synthesiser plays each frame for more or fewer pitch periods
+# (speed split), from about 20 wpm (~r730) to about 960 wpm (~r-83).
+# Measured: duration of a test text relative to ~r0 for some ~r values.
 _RATE_TABLE = (  # (~r value, relative duration)
-	(200, 2.745), (100, 1.899), (50, 1.433), (0, 1.0), (-25, 0.781),
-	(-50, 0.573), (-70, 0.443), (-80, 0.379),
+	(730, 7.655), (500, 5.535), (300, 3.688), (200, 2.766), (150, 2.306),
+	(100, 1.893), (50, 1.428), (0, 1.0), (-25, 0.750), (-50, 0.499),
+	(-67, 0.329), (-75, 0.249), (-80, 0.201), (-83, 0.170),
 )
-MIN_SPEED = 1 / _RATE_TABLE[0][1]   # at rate 0
-MAX_SPEED = 1 / _RATE_TABLE[-1][1]  # at rate 100; the engine is no faster
+MIN_SPEED = 1 / _RATE_TABLE[0][1]   # at rate 0 (about 20 wpm)
+MAX_SPEED = 1 / _RATE_TABLE[-1][1]  # at rate 100 (about 960 wpm)
 
 AUDIO_CALLBACK = ctypes.CFUNCTYPE(
 	ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(ctypes.c_short), ctypes.c_int, ctypes.c_int)
