@@ -133,6 +133,7 @@ BNV_API int bnv_speak(void *h, const char *text, int volume, BnvCallback cb, voi
         return -3;
     }
     bst_set_param(b->e, BST_PARAM_BITS, 16);
+    bst_set_param(b->e, BST_PARAM_SMOOTH, 1);   /* pitch glides instead of stepping */
     if (bst_speak_marked(b->e, text, on_audio, on_mark, st) != 0) rc = -3;
     flush_out(st);
     free(st);

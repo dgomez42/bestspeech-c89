@@ -158,6 +158,9 @@ int bst_set_param(bst_engine *S, int id, long value)
     case BST_PARAM_BITS:
         S->bits = v;
         return 0;
+    case BST_PARAM_SMOOTH:
+        S->syn.rs_smooth = v != 0;
+        return 0;
     case 0x101:
         g1a8b6 = v;
         return 0;
@@ -180,6 +183,7 @@ int bst_get_param(bst_engine *S, int id, long *value)
     long v;
     switch (id) {
     case BST_PARAM_BITS: v = S->bits; break;
+    case BST_PARAM_SMOOTH: v = S->syn.rs_smooth; break;
     case 1: v = 8; break;
     case 2: v = 0; break;
     case 3: v = 0x29; break;

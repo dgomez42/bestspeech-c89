@@ -23,7 +23,20 @@ void synth_reset(CTX)
         S->syn.b[i] = 0;
     S->syn.seed = 0xa396;
     S->syn.rs_acc = 0;
+    S->syn.rs_ps = 0;
     S->syn.rs_glide = 0;
+}
+
+/* smooth pitch: each pitch period moves half way from the one played to the one
+   asked for, so a jump of the pitch is spread over a few periods (a glide) */
+static void rs_psm(CTX_ int newtarget)
+{
+    int voiced = S->syn.mode != 0 && S->syn.mode != 0x20;
+    if (newtarget) S->syn.rs_pt = S->syn.period;
+    if (!voiced) { S->syn.rs_ps = 0; return; }              /* noise or silence: as it is */
+    if (S->syn.rs_ps <= 0) S->syn.rs_ps = S->syn.rs_pt;      /* voicing starts: no glide */
+    else S->syn.rs_ps = w16(S->syn.rs_ps + ((s32)S->syn.rs_pt - S->syn.rs_ps) / 2);
+    S->syn.period = S->syn.rs_ps;
 }
 
 /* glide: parameters for the period about to be played (period j+1 of n) */
@@ -56,14 +69,14 @@ int synth_load_frame(CTX_ const u8 *f)
         for (i = 1; i < 10; i++)
             S->syn.k[i] = w16((s32)w8(f[4 + i]) * 2);
         S->syn.rs_glide = 0;
-        if (S->syn.rs_q != 4096 && S->syn.rs_q > 0) {
+        if ((S->syn.rs_q != 4096 || S->syn.rs_smooth) && S->syn.rs_q > 0) {
             /* as many pitch periods as the rate needs (fractions carried on) */
             s32 t = (s32)(f[0] & 0x0f) * S->syn.rs_q + S->syn.rs_acc;
             S->syn.rs_n = (int)(t >> 12);
             S->syn.rs_acc = t & 0xfff;
             S->syn.rs_j = 0;
             if (S->syn.rs_n <= 0) return 0;        /* faster: this frame's periods all fall away */
-            if (S->syn.rs_q > 4096 && S->syn.rs_n > 1 && m0 != 0 && S->syn.mode != 0
+            if ((S->syn.rs_q > 4096 || S->syn.rs_smooth) && S->syn.rs_n >= 1 && m0 != 0 && S->syn.mode != 0
                 && (m0 == 0x20) == (S->syn.mode == 0x20)) {
                 /* slower: glide from the previous frame to this one over its periods,
                    instead of holding each frame's pitch and spectrum (stepping) */
@@ -74,6 +87,7 @@ int synth_load_frame(CTX_ const u8 *f)
             }
         }
     }
+    if (S->syn.rs_smooth) rs_psm(CTXA_ 1);
     return 1;
 }
 
@@ -147,11 +161,12 @@ int synth_render(CTX_ int bits, u8 **out, u16 *remaining)
         S->syn.phase = w16((s32)S->syn.phase + 0x10);
         if (S->syn.phase >= S->syn.period) {
             S->syn.phase = w16((s32)S->syn.phase - S->syn.period);
-            if (S->syn.rs_q != 4096 && S->syn.rs_q > 0) {
+            if ((S->syn.rs_q != 4096 || S->syn.rs_smooth) && S->syn.rs_q > 0) {
                 S->syn.rs_j++;
                 if (S->syn.rs_j >= S->syn.rs_n)
                     break;
                 if (S->syn.rs_glide) rs_step(CTXA);
+                if (S->syn.rs_smooth) rs_psm(CTXA_ S->syn.rs_glide);
             } else {
                 S->syn.count = w8((s32)S->syn.count - 1);
                 if (S->syn.count <= 0)

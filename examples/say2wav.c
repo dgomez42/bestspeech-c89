@@ -1,6 +1,6 @@
 /*
  * say2wav.c - speak a text with the BeSTspeech library into a WAV file.
- * usage: say2wav [-8] OUT.wav "text to speak"
+ * usage: say2wav [-s] [-8] OUT.wav "text to speak"
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,7 +31,10 @@ int main(int argc, char **argv)
     int bits = 16, a = 1;
     FILE *f;
     bst_engine *eng;
-    if (argc > 1 && !strcmp(argv[1], "-8")) bits = 8, a++;
+    int smooth = 0;
+    if (argc > a && !strcmp(argv[a], "-s")) smooth = 1, a++;
+    if (argc > a && !strcmp(argv[a], "-8")) bits = 8, a++;
+    if (argc > a && !strcmp(argv[a], "-s")) smooth = 1, a++;
     if (argc - a != 2) {
         fprintf(stderr, "usage: say2wav [-8] OUT.wav \"text\"\n");
         return 2;
@@ -39,6 +42,7 @@ int main(int argc, char **argv)
     eng = bst_create();
     if (!eng) return 1;
     bst_set_param(eng, BST_PARAM_BITS, bits);
+    if (smooth) bst_set_param(eng, BST_PARAM_SMOOTH, 1);
     bst_speak(eng, argv[a + 1], collect, 0);
     bst_destroy(eng);
     f = fopen(argv[a], "wb");

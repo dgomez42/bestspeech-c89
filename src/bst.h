@@ -24,6 +24,9 @@ extern "C" {
 #define BST_PARAM_P102    0x102   /* amplitude offset of voiced sounds          */
 #define BST_PARAM_P103    0x103   /* amplitude offset of noise (frication)      */
 #define BST_PARAM_PITCH   0x104   /* base pitch in Hz (43..600, else default)   */
+#define BST_PARAM_SMOOTH  0x2001  /* 1: pitch, gain and spectrum glide from pitch period
+                                     to pitch period at every rate (not in the original;
+                                     default 0, as the original)                      */
 /* read-only: 1..9 (see bst_get_param) */
 
 #define BST_SAMPLE_RATE 11025

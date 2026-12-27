@@ -15,6 +15,8 @@ struct synth_state {
     /* speed split (not in the original): beyond the engine's own range the
        synthesiser plays each frame for more or fewer pitch periods */
     s32 rs_q;       /* frame-length factor, Q12 (4096 = as the engine spoke) */
+    int rs_smooth;  /* smooth pitch: glide period, gain and spectrum at every rate */
+    s16 rs_pt, rs_ps; /* smooth pitch: the period asked for, and the period played */
     s32 rs_acc;     /* fractional periods carried to the next frame, Q12 */
     int rs_n;       /* periods this frame plays (when rs_q != 4096)    */
     int rs_j;       /* periods played so far                            */
